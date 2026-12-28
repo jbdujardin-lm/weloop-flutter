@@ -453,6 +453,21 @@ void main() {
     expect(errors.first, isA<StateError>());
   });
 
+  testWidgets('the back button leaves a widget too old to go back', (
+    tester,
+  ) async {
+    await pumpPushedPage(tester);
+    await tapLauncher(tester);
+    platform.controller.hasBack = false;
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(weloop.isOpen, isFalse);
+    expect(platform.controller.calls('back'), isEmpty);
+    expect(platform.controller.calls('close'), hasLength(1));
+    expect(pageBelow(), findsOneWidget);
+    expect(errors, isEmpty);
+  });
+
   testWidgets('a second back leaves a WebView that hangs', (tester) async {
     await pumpPushedPage(tester);
     await tapLauncher(tester);

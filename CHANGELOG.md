@@ -14,7 +14,8 @@
   it closes a dialog or returns to the previous screen, and closes the widget
   from its first screen. Before the widget is open, the back button closes
   the panel as before. It also closes the panel when the call to the widget
-  fails, or when an earlier call has hung for a second or more.
+  fails, when an earlier call has hung for a second or more, or when a
+  self-hosted install serves a widget too old to go back.
 
 ## 0.2.0
 

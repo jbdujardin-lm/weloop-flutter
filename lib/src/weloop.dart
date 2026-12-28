@@ -282,7 +282,13 @@ class Weloop {
     if (load == null || !load.isUsable || controller == null) {
       return false;
     }
-    return _run(await controller, 'back');
+    final webView = await controller;
+    // A self-hosted install can serve a widget older than `back`. It ignores
+    // the call without an error, which would leave the back button dead.
+    if (!await _isFunction(webView, 'weloop.back')) {
+      return false;
+    }
+    return _run(webView, 'back');
   }
 
   /// Raises the survey trigger [event], copied from the survey's setup step
@@ -519,7 +525,7 @@ class Weloop {
     load.hasFinished = true;
     // An HTTP error page finishes loading like the real one, without the
     // widget's API.
-    if (!await _hasWidgetApi(controller)) {
+    if (!await _isFunction(controller, 'weloop')) {
       _fail(load, StateError('$hostUrl is not a Weloop widget page'));
       return;
     }
@@ -528,10 +534,10 @@ class Weloop {
     _updatePanelState();
   }
 
-  Future<bool> _hasWidgetApi(WebViewController controller) async {
+  Future<bool> _isFunction(WebViewController controller, String name) async {
     try {
       final type = await controller.runJavaScriptReturningResult(
-        'typeof weloop',
+        'typeof $name',
       );
       // Android returns the string with its JSON quotes.
       return type.toString().replaceAll('"', '') == 'function';

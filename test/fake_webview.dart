@@ -74,6 +74,9 @@ class FakeWebViewController extends PlatformWebViewController {
   /// Whether the widget answers `open` at once. A slow phone takes seconds.
   bool opensAtOnce = true;
 
+  /// Whether the widget has `weloop("back")`. Older releases ignore the call.
+  bool hasBack = true;
+
   /// Thrown by every script, as by a WebView that is gone.
   Object? scriptError;
 
@@ -158,7 +161,9 @@ class FakeWebViewController extends PlatformWebViewController {
 
   @override
   Future<Object> runJavaScriptReturningResult(String javaScript) async =>
-      _hasWidgetApi ? '"function"' : '"undefined"';
+      _hasWidgetApi && (hasBack || javaScript != 'typeof weloop.back')
+      ? '"function"'
+      : '"undefined"';
 
   @override
   Future<String?> currentUrl() async => _url;

@@ -260,6 +260,11 @@ Weloop(
 );
 ```
 
+Two features need a Weloop release later than `2026.11.25`. With an older one,
+the Android back button closes the panel instead of going back inside the
+widget, and a token that Weloop refuses sends no `identify-error` event, so the
+widget stays signed out until `reset()`.
+
 ## Troubleshooting
 
 When the widget stays on its sign-in screen, the widget's console shows
