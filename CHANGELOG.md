@@ -1,4 +1,4 @@
-## Unreleased
+## 0.3.0
 
 - When the user cannot be signed in, because Weloop refuses the token, gives
   no session or cannot be reached, the next `start` or `open` asks
