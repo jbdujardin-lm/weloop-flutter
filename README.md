@@ -192,6 +192,7 @@ weloop.events.listen(
 | `submit`         | Weloop saved a new piece of feedback                                                                | `{ feedbackId, kind }`      |
 | `unread`         | The number of conversations with an unread reply changes                                            | `{ count }`                 |
 | `identify-error` | The user could not be signed in: Weloop refused the token, gave no session, or could not be reached | `{ code, message, status }` |
+| `survey`         | A survey delivered as **Embedded in a page** is due for the user                                    | `{ id, kind }`              |
 
 The stream reports an error when `tokenProvider` fails, the page cannot load or
 a call to the widget fails. After a failed sign-in the widget stays usable

@@ -22,6 +22,11 @@ here. Their contract is documented in that app's README, section "Native apps
 it, then release the package. Old app releases stay in the stores for years,
 so the contract only grows: never rename or remove an event.
 
+One exception: `host.html` does not pass on the surveys delivered as **Embedded
+in a page**. The package adds a script for them after each load, in
+`weloop_survey_script.dart`. It does nothing on a page that already has
+`weloopNativeSurveys`, so `host.html` can take it over.
+
 ## Layout
 
 | File                           | Owns                                                                            |
@@ -30,8 +35,10 @@ so the contract only grows: never rename or remove an event.
 | `lib/src/weloop.dart`          | `Weloop`: the WebView, JWT sign-in, events, unread count, reset, file picker    |
 | `lib/src/weloop_panel.dart`    | The full-screen route that shows the WebView, back button, loading and failure cover |
 | `lib/src/weloop_launcher.dart` | `WeloopLauncher`: the floating button with the unread badge                     |
+| `lib/src/weloop_survey_script.dart` | The script added to `host.html`: due surveys, and the height of a card     |
 | `test/weloop_test.dart`        | Unit tests for the pure helpers and `handleMessage`                             |
 | `test/weloop_panel_test.dart`  | Behavior tests: loading, failures, sign-in, navigation, on `fake_webview.dart`   |
+| `test/weloop_survey_test.dart` | Behavior tests of the `survey` event                                            |
 | `android/`                     | `WeloopPlugin.kt`: the Android file picker and camera, and its `FileProvider`    |
 | `example/`                     | A runnable app and `tool/token_server.mjs`, a development JWT signer            |
 

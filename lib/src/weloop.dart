@@ -10,6 +10,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import 'weloop_panel.dart';
+import 'weloop_survey_script.dart';
 
 /// Returns a new widget token for the signed-in user, signed by your backend
 /// with the project's identify secret.
@@ -67,17 +68,21 @@ class WeloopEvent {
   /// Creates an event. The package creates them; use it in tests.
   const WeloopEvent(this.name, [this.payload]);
 
-  /// `ready`, `open`, `close`, `submit`, `unread` or `identify-error`. Later
-  /// widget releases may add names: ignore the ones you do not handle.
+  /// `ready`, `open`, `close`, `submit`, `unread`, `identify-error` or
+  /// `survey`. Later releases may add names: ignore the ones you do not
+  /// handle.
   final String name;
 
   /// The event's JSON payload. `submit` carries `{feedbackId, kind}`,
   /// `unread` carries `{count}`, `identify-error` carries
-  /// `{code, message, status}`, the others carry nothing.
+  /// `{code, message, status}`, `survey` carries `{id, kind}`, the others
+  /// carry nothing.
   ///
   /// In `identify-error`, `status` is 0 when Weloop could not be reached, and
   /// `code` and `message` are null when Weloop answered without them, as with
   /// an error page that is not JSON.
+  ///
+  /// In `survey`, `kind` is `nps`, `csat` or `custom`.
   final Object? payload;
 
   @override
@@ -158,6 +163,8 @@ class Weloop {
 
   /// Every widget event. Errors carry a failed [tokenProvider] call or a
   /// page that could not load.
+  ///
+  /// Listen before [start]: an event that nobody hears is lost.
   Stream<WeloopEvent> get events => _events.stream;
 
   /// Conversations with a reply the user has not read. Updates while the
@@ -304,7 +311,8 @@ class Weloop {
 
   /// Raises the survey trigger [event], copied from the survey's setup step
   /// in the dashboard. A survey due for the user then appears on the
-  /// widget's home screen.
+  /// widget's home screen. One delivered as **Embedded in a page** also comes
+  /// as a `survey` event.
   Future<void> triggerSurvey(String event) => _call('triggerSurvey', [
     {'event': event},
   ]);
@@ -540,6 +548,7 @@ class Weloop {
       _fail(load, StateError('$hostUrl is not a Weloop widget page'));
       return;
     }
+    await _runScript(controller, weloopSurveyScript);
     await _identify(load, controller);
     load.settle();
     _updatePanelState();
@@ -635,14 +644,16 @@ class Weloop {
     }
   }
 
-  // Whether the call reached the widget. A failure is reported on [events].
   Future<bool> _run(
     WebViewController controller,
     String method, [
     List<Object?> arguments = const [],
-  ]) async {
+  ]) => _runScript(controller, weloopCallScript(method, arguments));
+
+  // Whether the script reached the page. A failure is reported on [events].
+  Future<bool> _runScript(WebViewController controller, String script) async {
     try {
-      await controller.runJavaScript(weloopCallScript(method, arguments));
+      await controller.runJavaScript(script);
       return true;
     } on Object catch (error, stackTrace) {
       _addError(error, stackTrace);

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
+import 'package:weloop_flutter/src/weloop_survey_script.dart';
 
 /// What a page load does in [FakeWebViewPlatform].
 enum FakePage {
@@ -77,8 +78,11 @@ class FakeWebViewController extends PlatformWebViewController {
   /// Whether the widget has `weloop("back")`. Older releases ignore the call.
   bool hasBack = true;
 
-  /// Thrown by every script, as by a WebView that is gone.
+  /// Thrown by every call to the widget, as by a WebView that is gone.
   Object? scriptError;
+
+  /// Thrown by the survey script, as by a browser too old for it.
+  Object? surveyScriptError;
 
   /// Holds every script once recorded, until it completes, as a WebView
   /// that hangs.
@@ -86,6 +90,7 @@ class FakeWebViewController extends PlatformWebViewController {
   bool _hasView = false;
   String? _url;
   bool _hasWidgetApi = false;
+  bool _hasSurveyScript = false;
   late FakeNavigationDelegate _delegate;
   late void Function(JavaScriptMessage) _onMessage;
 
@@ -98,24 +103,42 @@ class FakeWebViewController extends PlatformWebViewController {
     ),
   );
 
+  /// The widget finds a survey due. Without the survey script, the page has
+  /// nobody to hand it to.
+  void deliverSurvey(String id, {String kind = 'nps'}) {
+    if (_hasSurveyScript) {
+      post('survey', {'id': id, 'kind': kind});
+    }
+  }
+
   /// Reloads the page without a request from the app.
   void restart() {
+    _loseDocument();
     _delegate.onStarted(_url!);
     _delegate.onFinished(_url!);
   }
 
-  void failMainFrame({int errorCode = -1009}) => _delegate.onError(
-    WebResourceError(
-      errorCode: errorCode,
-      description: 'failed',
-      isForMainFrame: true,
-    ),
-  );
+  void _loseDocument() {
+    _hasSurveyScript = false;
+  }
+
+  void failMainFrame({int errorCode = -1009}) {
+    _hasWidgetApi = false;
+    _loseDocument();
+    _delegate.onError(
+      WebResourceError(
+        errorCode: errorCode,
+        description: 'failed',
+        isForMainFrame: true,
+      ),
+    );
+  }
 
   @override
   Future<void> loadRequest(LoadRequestParams params) async {
     _url = params.uri.toString();
     _hasWidgetApi = false;
+    _loseDocument();
     if (_url == 'about:blank') {
       return;
     }
@@ -143,6 +166,13 @@ class FakeWebViewController extends PlatformWebViewController {
     // iOS reports an error thrown by the script.
     if (!_hasWidgetApi) {
       throw StateError("Can't find variable: weloop");
+    }
+    if (javaScript == weloopSurveyScript) {
+      if (surveyScriptError case final error?) {
+        throw error;
+      }
+      _hasSurveyScript = true;
+      return;
     }
     if (scriptError case final error?) {
       throw error;
