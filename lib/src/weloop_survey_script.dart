@@ -23,10 +23,12 @@ const String weloopSurveyScript = r'''
   var shown = null;
 
   // The card has the page to itself: the widget can open on its own, or show
-  // some news. A card taller than the page scrolls.
+  // some news. A card taller than the page scrolls inside its frame, not with
+  // it: since Chrome 144, its `overscroll-behavior: contain` keeps the gesture.
   var style = document.createElement('style');
   style.textContent =
     '#weloop-native-survey { position: fixed; inset: 0; overflow: auto; }' +
+    '#weloop-native-survey iframe { max-height: 100vh; }' +
     '.weloop-native-survey body > :not(#weloop-native-survey)' +
     ' { visibility: hidden !important; }';
   document.head.appendChild(style);
@@ -37,7 +39,8 @@ const String weloopSurveyScript = r'''
 
   function hide() {
     if (!shown) return;
-    shown.observer.disconnect();
+    shown.sizes.disconnect();
+    shown.styles.disconnect();
     shown.card.unmount();
     shown.box.remove();
     shown = null;
@@ -57,16 +60,22 @@ const String weloopSurveyScript = r'''
     // The card grows in steps while it loads: wait for the last one. A page
     // that was never on screen has no width, and the card no real height.
     var timer;
-    var observer = new ResizeObserver(function () {
+    function measure() {
       clearTimeout(timer);
       timer = setTimeout(function () {
         var size = slot.getBoundingClientRect();
-        if (size.width > 0 && size.height > 0) {
-          post('survey-card', { id: id, height: Math.ceil(size.height) });
+        // The height the widget gives the frame, which the page may cap.
+        var frame = slot.querySelector('iframe');
+        var height = (frame && parseFloat(frame.style.height)) || size.height;
+        if (size.width > 0 && height > 0) {
+          post('survey-card', { id: id, height: Math.ceil(height) });
         }
       }, 60);
-    });
-    observer.observe(slot);
+    }
+    var sizes = new ResizeObserver(measure);
+    var styles = new MutationObserver(measure);
+    sizes.observe(slot);
+    styles.observe(slot, { attributes: true, subtree: true });
     var card = survey.mount(slot, {
       // The cross, or the end of the thanks: the widget has told Weloop.
       onClose: function () {
@@ -78,7 +87,7 @@ const String weloopSurveyScript = r'''
     // Last: an error above leaves the page as it was.
     document.body.appendChild(box);
     document.documentElement.classList.add('weloop-native-survey');
-    shown = { id: id, box: box, card: card, observer: observer };
+    shown = { id: id, box: box, card: card, sizes: sizes, styles: styles };
   }
 
   function dismiss() {
