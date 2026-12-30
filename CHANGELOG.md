@@ -1,5 +1,7 @@
 ## Unreleased
 
+- New `Weloop.showSurvey` shows one survey on its own, in a sheet over your app.
+  It takes the ID that the `survey` event carries.
 - New `survey` event: a survey delivered as **Embedded in a page**, in the Weloop
   dashboard, is due for the user. Before, such a survey appeared only on the
   widget's home screen.

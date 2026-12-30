@@ -97,15 +97,33 @@ class FakeWebViewController extends PlatformWebViewController {
   Timer? _untilSleep;
   final List<JavaScriptMessage> _heldMessages = [];
 
+  /// The height of a survey's card. Null while the card loads.
+  double? cardHeight = 300;
+
+  /// The survey whose card is in the page.
+  String? shownSurvey;
+
+  /// The surveys the user refused, as Weloop counts them.
+  final List<String> refusedSurveys = [];
+
+  /// How many times the platform view was created: a page that moves to
+  /// another place keeps its view.
+  int views = 0;
   bool _hasView = false;
   String? _url;
   bool _hasWidgetApi = false;
   bool _hasSurveyScript = false;
+  final Set<String> _dueSurveys = {};
   late FakeNavigationDelegate _delegate;
   late void Function(JavaScriptMessage) _onMessage;
 
   Iterable<String> calls(String method) =>
       scripts.where((script) => script.startsWith('weloop("$method"'));
+
+  /// The names of the calls to `weloopNativeSurveys`, in order.
+  Iterable<String> get surveyCalls => scripts
+      .where((script) => script.startsWith('weloopNativeSurveys.'))
+      .map((script) => script.split(RegExp(r'[.(]'))[1]);
 
   void post(String event, [Object? payload]) {
     final message = JavaScriptMessage(
@@ -132,7 +150,43 @@ class FakeWebViewController extends PlatformWebViewController {
   /// nobody to hand it to.
   void deliverSurvey(String id, {String kind = 'nps'}) {
     if (_hasSurveyScript) {
+      _dueSurveys.add(id);
       post('survey', {'id': id, 'kind': kind});
+    }
+  }
+
+  /// The card changes height, for its first time or after an answer.
+  void resizeCard(double height) =>
+      post('survey-card', {'id': shownSurvey, 'height': height});
+
+  /// The user leaves by the card's cross, or has read its thanks.
+  void closeCard() {
+    final id = shownSurvey;
+    _dueSurveys.remove(id);
+    shownSurvey = null;
+    post('survey-card', {'id': id, 'height': null});
+  }
+
+  // What the survey script does.
+  void _callSurveys(String method, String? id) {
+    switch (method) {
+      case 'show' when !_dueSurveys.contains(id):
+        post('survey-card', {'id': id, 'height': null});
+      case 'show':
+        shownSurvey = id;
+        // The page can measure the card once it is laid out in the window.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (cardHeight case final height?
+              when _hasView && shownSurvey == id) {
+            resizeCard(height);
+          }
+        });
+      case 'dismiss' when shownSurvey != null:
+        refusedSurveys.add(shownSurvey!);
+        _dueSurveys.remove(shownSurvey);
+        shownSurvey = null;
+      case 'hide':
+        shownSurvey = null;
     }
   }
 
@@ -145,6 +199,8 @@ class FakeWebViewController extends PlatformWebViewController {
 
   void _loseDocument() {
     _hasSurveyScript = false;
+    _dueSurveys.clear();
+    shownSurvey = null;
   }
 
   void failMainFrame({int errorCode = -1009}) {
@@ -214,6 +270,14 @@ class FakeWebViewController extends PlatformWebViewController {
     }
     if (javaScript == 'weloop("close");') {
       post('close');
+    }
+    final surveyCall = RegExp(r'^weloopNativeSurveys\.(\w+)\((?:"(.*)")?\);$')
+        .firstMatch(javaScript);
+    if (surveyCall != null) {
+      if (!_hasSurveyScript) {
+        throw StateError("Can't find variable: weloopNativeSurveys");
+      }
+      _callSurveys(surveyCall[1]!, surveyCall[2]);
     }
   }
 
@@ -305,6 +369,7 @@ class _FakeViewState extends State<_FakeView> {
       throw StateError('The WebView already has a parent');
     }
     widget.controller._hasView = true;
+    widget.controller.views++;
   }
 
   @override
