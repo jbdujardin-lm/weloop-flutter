@@ -39,7 +39,8 @@ so the contract only grows: never rename or remove an event.
 
 - **One WebView per `Weloop`.** The controller lives as long as the instance.
   The panel route only attaches it, so closing the panel keeps the widget
-  loaded and the unread count live.
+  loaded and the unread count live. One route at a time: on Android, a WebView
+  attached twice stays blank.
 - **Only the host page loads in the WebView.** `_onNavigationRequest`
   opens any other page in the browser, and `_identify` checks the page before
   it passes the token: a token must never reach another site.

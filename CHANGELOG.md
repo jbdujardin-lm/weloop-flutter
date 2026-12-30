@@ -1,3 +1,10 @@
+## Unreleased
+
+- Android: the panel is no longer blank when it opens again while the last one
+  slides out.
+- `open` works again after the app has replaced its whole widget tree under an
+  open panel.
+
 ## 0.3.0
 
 - When the user cannot be signed in, because Weloop refuses the token, gives

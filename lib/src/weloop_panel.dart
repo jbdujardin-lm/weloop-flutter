@@ -39,7 +39,7 @@ enum WeloopPanelState {
 /// Built with `widgets.dart` only. The app can use `flutter/material.dart`,
 /// `material_ui` or neither, and a theme or localizations lookup would fail
 /// in the apps that use another library than the package.
-Route<void> weloopPanelRoute({
+TransitionRoute<void> weloopPanelRoute({
   required Future<WebViewController> controller,
   required ValueListenable<WeloopPanelState> state,
   required Stream<WeloopEvent> events,

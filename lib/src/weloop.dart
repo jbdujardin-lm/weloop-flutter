@@ -151,6 +151,9 @@ class Weloop {
   Future<WebViewController>? _controller;
   _PageLoad? _load;
   Route<void>? _panel;
+
+  // Completes when the last panel has let go of the WebView.
+  Future<void>? _panelGone;
   bool _isDisposed = false;
 
   /// Every widget event. Errors carry a failed [tokenProvider] call or a
@@ -209,7 +212,7 @@ class Weloop {
     }
     // Starts the load first, so the panel never shows the last failure.
     final loaded = _ensureLoaded(shouldSignIn: true);
-    late final Route<void> route;
+    late final TransitionRoute<void> route;
     route = weloopPanelRoute(
       controller: _controller!,
       state: _panelState,
@@ -225,9 +228,17 @@ class Weloop {
       onBack: _goBack,
     );
     _panel = route;
-    unawaited(loaded.then((_) => _showScreen(route, options)));
     try {
-      await navigator.push(route);
+      // Android leaves the panel blank while the WebView is still elsewhere.
+      await _panelGone;
+      // `close`, `reset` or `dispose` can have come meanwhile.
+      if (_isDisposed || !identical(_panel, route) || !navigator.mounted) {
+        return;
+      }
+      _panelGone = route.completed;
+      unawaited(loaded.then((_) => _showScreen(route, options)));
+      // An app that replaces its whole tree never completes the push.
+      await Future.any([navigator.push(route), route.completed]);
     } finally {
       if (identical(_panel, route)) {
         _panel = null;

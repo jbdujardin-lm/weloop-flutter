@@ -83,6 +83,7 @@ class FakeWebViewController extends PlatformWebViewController {
   /// Holds every script once recorded, until it completes, as a WebView
   /// that hangs.
   Completer<void>? hold;
+  bool _hasView = false;
   String? _url;
   bool _hasWidgetApi = false;
   late FakeNavigationDelegate _delegate;
@@ -223,6 +224,37 @@ class FakeNavigationDelegate extends PlatformNavigationDelegate {
 
 class _FakeWebViewWidget extends PlatformWebViewWidget {
   _FakeWebViewWidget(super.params) : super.implementation();
+
+  @override
+  Widget build(BuildContext context) =>
+      _FakeView(params.controller as FakeWebViewController);
+}
+
+class _FakeView extends StatefulWidget {
+  const _FakeView(this.controller);
+
+  final FakeWebViewController controller;
+
+  @override
+  State<_FakeView> createState() => _FakeViewState();
+}
+
+class _FakeViewState extends State<_FakeView> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.controller._hasView) {
+      // As on Android, where the second view then stays blank.
+      throw StateError('The WebView already has a parent');
+    }
+    widget.controller._hasView = true;
+  }
+
+  @override
+  void dispose() {
+    widget.controller._hasView = false;
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => const SizedBox.expand();
