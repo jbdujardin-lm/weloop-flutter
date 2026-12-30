@@ -70,6 +70,9 @@ class FakeWebViewController extends PlatformWebViewController {
 
   final FakeWebViewPlatform _platform;
   final List<String> scripts = [];
+
+  /// Every call to the page, even one that it refuses.
+  int received = 0;
   int loads = 0;
 
   /// Whether the widget answers `open` at once. A slow phone takes seconds.
@@ -87,6 +90,13 @@ class FakeWebViewController extends PlatformWebViewController {
   /// Holds every script once recorded, until it completes, as a WebView
   /// that hangs.
   Completer<void>? hold;
+
+  /// Whether the page sleeps a second after the last call, as iOS does with
+  /// a page that is in no window. What it posts then waits for the next call.
+  bool sleeps = false;
+  Timer? _untilSleep;
+  final List<JavaScriptMessage> _heldMessages = [];
+
   bool _hasView = false;
   String? _url;
   bool _hasWidgetApi = false;
@@ -97,11 +107,26 @@ class FakeWebViewController extends PlatformWebViewController {
   Iterable<String> calls(String method) =>
       scripts.where((script) => script.startsWith('weloop("$method"'));
 
-  void post(String event, [Object? payload]) => _onMessage(
-    JavaScriptMessage(
+  void post(String event, [Object? payload]) {
+    final message = JavaScriptMessage(
       message: jsonEncode({'event': event, 'payload': ?payload}),
-    ),
-  );
+    );
+    if (sleeps && !_hasView && !(_untilSleep?.isActive ?? false)) {
+      _heldMessages.add(message);
+    } else {
+      _onMessage(message);
+    }
+  }
+
+  void _wakeUp() {
+    if (sleeps) {
+      _untilSleep?.cancel();
+      _untilSleep = Timer(const Duration(seconds: 1), () {});
+      _heldMessages
+        ..forEach(_onMessage)
+        ..clear();
+    }
+  }
 
   /// The widget finds a survey due. Without the survey script, the page has
   /// nobody to hand it to.
@@ -163,6 +188,8 @@ class FakeWebViewController extends PlatformWebViewController {
 
   @override
   Future<void> runJavaScript(String javaScript) async {
+    received++;
+    _wakeUp();
     // iOS reports an error thrown by the script.
     if (!_hasWidgetApi) {
       throw StateError("Can't find variable: weloop");

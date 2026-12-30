@@ -44,6 +44,11 @@ const Duration stuckLoadDelay = Duration(seconds: 10);
 @visibleForTesting
 const Duration tokenTimeout = Duration(seconds: 15);
 
+/// How long the page stays awake on iOS for the answer to a sign-in or
+/// another call.
+@visibleForTesting
+const Duration answerTimeout = Duration(seconds: 30);
+
 /// `NSURLErrorCancelled`.
 const int _cancelledErrorCode = -999;
 
@@ -159,6 +164,7 @@ class Weloop {
 
   // Completes when the last panel has let go of the WebView.
   Future<void>? _panelGone;
+  Timer? _awake;
   bool _isDisposed = false;
 
   /// Every widget event. Errors carry a failed [tokenProvider] call or a
@@ -359,6 +365,7 @@ class Weloop {
     final load = _load;
     _load = null;
     _controller = null;
+    _awake?.cancel();
     load?.end();
     _updatePanelState();
   }
@@ -595,6 +602,7 @@ class Weloop {
               {'token': token},
             ]),
           );
+          _keepAwake(controller);
         } on Object {
           load.isIdentified = false;
           rethrow;
@@ -639,9 +647,26 @@ class Weloop {
 
   Future<void> _call(String method, List<Object?> arguments) async {
     final controller = await _ensureLoaded();
-    if (controller != null) {
-      await _run(controller, method, arguments);
+    if (controller != null && await _run(controller, method, arguments)) {
+      _keepAwake(controller);
     }
+  }
+
+  // iOS puts a page that is in no window to sleep about a second after the
+  // last call to it. An answer that Weloop sends later, such as a survey due
+  // after a trigger, would wait for the next call.
+  void _keepAwake(WebViewController controller) {
+    if (_load == null || defaultTargetPlatform != TargetPlatform.iOS) {
+      return;
+    }
+    const pause = Duration(milliseconds: 500);
+    _awake?.cancel();
+    _awake = Timer.periodic(pause, (timer) {
+      if (pause * timer.tick >= answerTimeout) {
+        timer.cancel();
+      }
+      unawaited(controller.runJavaScript('0').catchError((Object _) {}));
+    });
   }
 
   Future<bool> _run(

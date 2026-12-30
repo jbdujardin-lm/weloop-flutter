@@ -38,7 +38,7 @@ in a page**. The package adds a script for them after each load, in
 | `lib/src/weloop_survey_script.dart` | The script added to `host.html`: due surveys, and the height of a card     |
 | `test/weloop_test.dart`        | Unit tests for the pure helpers and `handleMessage`                             |
 | `test/weloop_panel_test.dart`  | Behavior tests: loading, failures, sign-in, navigation, on `fake_webview.dart`   |
-| `test/weloop_survey_test.dart` | Behavior tests of the `survey` event                                            |
+| `test/weloop_survey_test.dart` | Behavior tests of the `survey` event, and of a page asleep on iOS               |
 | `android/`                     | `WeloopPlugin.kt`: the Android file picker and camera, and its `FileProvider`    |
 | `example/`                     | A runnable app and `tool/token_server.mjs`, a development JWT signer            |
 
@@ -63,6 +63,10 @@ in a page**. The package adds a script for them after each load, in
   one fails in an app that uses the other.
 - **A way out at all times.** iOS has no back button: until the widget reports
   `ready` and `open`, the panel shows its own close button.
+- **A hidden page sleeps on iOS.** WebKit suspends a page that is in no window
+  about a second after the last call, and an answer from Weloop then waits for
+  the next one. `_keepAwake` calls the page while an answer can come. Neither a
+  simulator nor Android shows the problem.
 - **Debug-only diagnostics.** Console forwarding and WebView inspection stay
   behind `kDebugMode`.
 - **Never name a JavaScript channel `weloop`.** WebViews install channels as
